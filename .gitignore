@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Hungry Mouse private configuration and generated output
+.env.*
+!.env.example
+*.local.*
+CLAUDE.local.md
+/.local/
+/config/local/
+/configs/local/
+/data/
+*.sqlite*
+*.db
+*.jsonl
+*.parquet
+node_modules/
+playwright-report/
+test-results/

@@ -1,0 +1,25 @@
+name: Offline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: .\setup.ps1
+      - run: uv run --frozen python -m pytest -q
+      - run: uv run --frozen ruff check backend tests
+      - name: Check private paths
+        run: |
+          foreach ($path in '.env', '.env.local', 'data/logs/example.jsonl', 'frontend/dist/index.html') {
+            git check-ignore -q $path
+            if ($LASTEXITCODE) {throw "Unprotected path $path"}
+          }
+          if (git ls-files -- 'data/*' '.env' '**/.env' '.env.local' '**/.env.local') {throw 'Private files tracked'}
