@@ -6,6 +6,8 @@ All rows are **todo** unless marked active, blocked or verifying. Each row gives
 
 [M02 first live brain](completed/M02/HM-015-jev.md) ran successfully. Review invoice and organization limits before increasing load.
 
+[Experiment Lab and two-version arena](completed/M03/HM-045-lab.md) shipped locally.
+
 ## M03 — Competition
 
 | ID | Epic | Work and acceptance |
@@ -15,7 +17,7 @@ All rows are **todo** unless marked active, blocked or verifying. Each row gives
 | HM-017 | [EPIC-007 · AI provider integrations](epics/EPIC-007.md) | Add a second adapter and staged concurrency tests. Document sustainable rate, costs and provider limits before 20 live mice. |
 | HM-025 | [EPIC-010 · Costs and budgets](epics/EPIC-010.md) | Expose per-model limits, optional daily limits, projections and stop policies. Verify explicit fallback labels. |
 | HM-028 | [EPIC-011 · Live dashboard and leaderboard](epics/EPIC-011.md) | Compare teams, modes and controllers live. Verify sorting, denominators and separate human categories. |
-| HM-030 | [EPIC-012 · Experiments and scenarios](epics/EPIC-012.md) | Configure shared arena teams and rotate starting positions. Record assignments and interventions. |
+| HM-030 | [EPIC-012 · Experiments and scenarios](epics/EPIC-012.md) | Extend the fixed four-team arena to custom teams and automated start rotations. Record interventions. |
 | HM-043 | [EPIC-017 · Open source and developer experience](epics/EPIC-017.md) | Document a sample controller and custom scenario with contract tests. Verify a contributor can run both offline. |
 
 ## M04 — Laboratory
@@ -23,8 +25,6 @@ All rows are **todo** unless marked active, blocked or verifying. Each row gives
 | ID | Epic | Work and acceptance |
 |---|---|---|
 | HM-022 | [EPIC-009 · Metrics and event collection](epics/EPIC-009.md) | Validate behavioral measures, denominators, missing values and censoring using controlled trajectories. |
-| HM-031 | [EPIC-012 · Experiments and scenarios](epics/EPIC-012.md) | Run a headless scenario suite with matched repetitions in synchronized and real-time modes. Export seeds, versions and configuration. |
-| HM-032 | [EPIC-013 · Historical analytics and reporting](epics/EPIC-013.md) | Index local runs and export CSV and JSON. Reconcile a report to original event counts and prices. |
 | HM-033 | [EPIC-013 · Historical analytics and reporting](epics/EPIC-013.md) | Build survival, latency, throughput, spending and behavioral views. Include sample sizes, uncertainty and system diagnostics. |
 
 ## M05 — Behavioral research

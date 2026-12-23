@@ -6,12 +6,48 @@ from random import Random
 from time import monotonic
 
 from . import jev
-from .world import World, decide
+from .lab import PROMPTS
+from .world import HZ, World, decide
+
+MODELS = (jev.MODEL, "jev-1.14.0")
+
+
+def outcome(world):
+    if world.paused:
+        return "Caught"
+    if world.mice[0]["safe"]:
+        return "In cover"
+    if world.tick >= 5 * HZ:
+        return "Survived outside"
+    return None
+
+
+def baseline(seed, policy):
+    world = World(seed, challenge=True)
+    world.first_choice_only = True
+    world.command("policy", policy)
+    world.paused = False
+    world.step()
+    first = world.mice[0]["last"]
+    while not outcome(world):
+        world.step()
+    return {
+        "policy": policy,
+        "first": first,
+        "outcome": outcome(world),
+        "ticks": world.tick,
+        "food": world.stats[policy]["food"],
+    }
 
 
 class Trial:
-    def __init__(self, seed, client, key, emit, *, clock=monotonic):
+    def __init__(
+        self, seed, client, key, emit, *, clock=monotonic, challenge=False, arena=None
+    ):
+        self.arena = arena
+        self.lock = asyncio.Lock()
         self.live = bool(key)
+        self.teams = MODELS if self.live else ("Demo A", "Demo B")
         self.policy = "Jev" if self.live else "Rehearsal"
         self.key = key
         self.client = client
@@ -24,18 +60,45 @@ class Trial:
         self.rows = []
         self.reason = None
         self.skipped = 0
-        self.world = World(seed, emit=self.event, controllers={self.policy: self.run})
+        self.controls = (
+            [baseline(seed, policy) for policy in ("Rules", "Random")]
+            if challenge
+            else []
+        )
+        self.world = World(
+            seed,
+            challenge=challenge,
+            emit=self.event,
+            controllers={self.policy: self.run},
+        )
+        self.world.paused = False
+        self.world.first_choice_only = challenge
         self.world.stats[self.policy] = dict.fromkeys(
             ("food", "hunger", "capture", "seconds"), 0
         )
         self.world.mice[0].update(policy=self.policy, cohort=self.policy)
+        if arena:
+            self.world.interval = 2 * HZ
+            self.world.scheduler.controllers.clear()
+            del self.world.stats[self.policy]
+            self.world.mice[1].update(policy="Rules", cohort="Rules")
+            for i, model in enumerate(self.teams):
+                slot = (i + int(arena["swap"])) % 2 * 10
+                self.world.mice[slot].update(policy=model, cohort=model)
+                self.world.stats[model] = dict.fromkeys(
+                    ("food", "hunger", "capture", "seconds"), 0
+                )
+                self.world.scheduler.controllers[model] = self.controller(slot, model)
         self.write(
             "trial_start",
             model=jev.MODEL if self.live else "delayed rules",
             price_version=jev.PRICE_VERSION,
             budget_nano=jev.BUDGET,
-            limit=jev.LIMIT,
+            limit=1 if challenge else jev.LIMIT,
             duration=jev.DURATION,
+            controls=self.controls,
+            arena=arena,
+            assignments=[p["policy"] for p in self.world.mice],
         )
 
     def write(self, event, **data):
@@ -47,7 +110,7 @@ class Trial:
 
     def event(self, e):
         self.emit(e)
-        if e.get("policy") != self.policy:
+        if e.get("policy") not in (self.teams if self.arena else (self.policy,)):
             return
         if e["event"] == "skipped":
             self.skipped += 1
@@ -56,8 +119,15 @@ class Trial:
             or not self.rows
         ):
             return
-        row = self.rows[-1]
-        if row["status"] != "pending":
+        row = next(
+            (
+                r
+                for r in reversed(self.rows)
+                if r["mouse"] == e["mouse"] and r["status"] == "pending"
+            ),
+            None,
+        )
+        if row is None:
             return
         row.update(
             status=e["event"],
@@ -81,7 +151,14 @@ class Trial:
             return self.rows[-1]["error"]
         return None
 
-    async def run(self, obs):
+    def controller(self, slot, model):
+        async def submit(obs):
+            async with self.lock:
+                return await self.run(obs, slot, model)
+
+        return submit
+
+    async def run(self, obs, slot=0, model=jev.MODEL):
         # Pace by wall time even if physics catches up after a slow frame.
         await asyncio.sleep(max(0, self.next_call - self.clock()))
         if self.reason or self.world.paused or self.limit():
@@ -90,15 +167,23 @@ class Trial:
         self.next_call = started + 1
         row = {
             "number": len(self.rows) + 1,
-            "mouse": self.world.mice[0]["id"],
+            "mouse": self.world.mice[slot]["id"],
+            "model": model if self.live else "delayed rules",
             "tick_sent": self.world.tick,
             "observation": obs,
             "status": "pending",
-            "rate": jev.price() if self.live else 0,
+            "rate": (jev.price() if model == jev.MODEL else jev.LIST_RATE)
+            if self.live
+            else 0,
         }
         self.rows.append(row)
         if self.live:
             row["payload"] = jev.payload(obs)
+            row["payload"]["model"] = model
+            if self.arena:
+                row["payload"]["questions"]["action"]["instructions"] += (
+                    " " + PROMPTS[self.arena["prompt"]]
+                )
         else:
             row["cost_nano"] = 0
         self.write("trial_sent", **row)
@@ -139,6 +224,9 @@ class Trial:
             self.stop("Time limit")
             return
         self.world.step()
+        if self.world.challenge and (end := outcome(self.world)):
+            self.stop(end)
+            return
         reason = self.limit()
         if reason and (self.rows and self.rows[-1]["status"] != "pending"):
             self.stop(reason)
@@ -158,6 +246,13 @@ class Trial:
         )
         resolved = [r for r in self.rows if r["status"] != "pending"]
         return {
+            "controls": self.controls,
+            "first": next((r["applied"] for r in resolved if r.get("applied")), None),
+            "ticks": self.world.tick,
+            "food": sum(s["food"] for s in self.world.stats.values())
+            if self.arena
+            else self.world.stats[self.policy]["food"],
+            "arena": self.arena,
             "live": self.live,
             "reason": self.reason,
             "elapsed": elapsed,

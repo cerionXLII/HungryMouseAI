@@ -2,7 +2,7 @@
 
 Watch a mouse choose between cheese and cover while a cat closes in. Take over the mouse yourself, or compare how quickly different AI models react, how long they survive and what their decisions cost.
 
-**Milestone 2 · Decision lab preview.** Starts offline on loopback. No Docker or key is needed for play, testing or rehearsals. Jev requires separate paid confirmation.
+**Milestone 3 · Experiments and arena.** Starts offline on loopback. No Docker or key is needed for play, testing or rehearsals. Jev requires separate paid confirmation.
 
 ## Windows quick start
 
@@ -20,9 +20,23 @@ Open [the meadow](http://127.0.0.1:8765/). Each tab starts a separate simulation
 - Try **Cheese or cover?**. Pick a controller or take over before pressing Play. The rule controller runs left for cover. Compare the same start with a different choice.
 - Expand **Survival by controller** for completed lifetimes and deaths. Mixed lives include mid-life controller changes. The inspector shows current legal choices. Local event logs under `data/logs/` retain observations at decision time. These files grow during play and can be removed after stopping.
 
+## Experiments and arena
+
+Open [Experiments](http://127.0.0.1:8765/?lab) to run matched single-choice trials. Start with the two free controllers, then optionally select Jev prompt variants. Synchronized timing applies a choice at tick zero. Real time converts measured delay to physics ticks before applying it. Each encounter ends after five simulated seconds, death or reaching cover in a predator scene.
+
+Expand a controller row for its action distribution. Select a decision to replay it without inference. Run history supports comparisons, setup reuse and CSV or JSON downloads. Raw records and custom prompts stay under ignored `data/experiments/`. Edited prompts go to TypeSafe on paid runs. Keep them free of secrets. Replay uses the installed physics version.
+
+Lab budgets apply per run. Up to 100 paid calls, one at a time at 1 Hz with no retries. The estimate assumes 750 input tokens. A conservative reservation uses the full single-question context. Stop or disconnect cancels further scheduling. An outstanding request can still be billed.
+
+In the meadow, expand **Competition arena** for two test slots alongside Rules and Random. Free rehearsals use delayed rules. Paid matches use Jev 1.16 and 1.14 with the same stock prompt. Swap slots when repeating. All mice decide every two seconds. The match shares the Decision lab's one-live-run-per-server guard. Separate experiment budgets are independent.
+
+See the [prompt results](experiments/reports/EXP-004.md) and [arena results](experiments/reports/EXP-005.md).
+
 ## Decision lab
 
-Select **Rehearse for free** to restart the seed with one cyan mouse running local rules with a 150 ms delay. The other 19 mice use immediate offline decisions. Expand the latest call to inspect the input, selected action and outcome. Press **Stop** to freeze results. Exit returns to a new offline meadow.
+Select **Cheese or cover?** before starting the lab to compare one held decision against Rules and Random. Each run ends at capture, shelter or five simulated seconds. Regular play still allows repeated decisions. See [the first five live encounters](experiments/reports/EXP-003.md).
+
+Select **Rehearse for free** to restart the seed with one cyan mouse running local rules with a 150 ms delay. In Meadow mode the other 19 mice use immediate offline decisions. Expand the latest call to inspect the input, selected action and outcome. Press **Stop** to freeze results. Exit resets the current scene.
 
 For an optional live run, copy [.env.example](.env.example) to an ignored `.env` in the repository root and set `TYPESAFE_API_KEY` locally. Never share keys in chat or commit them. Restart the server and open **Live trial**. Review the [trial protocol and billing assumptions](docs/research/JEV.md) before confirming. See the [first live run](experiments/reports/EXP-002.md) for measurements and billing limitations.
 

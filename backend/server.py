@@ -10,12 +10,116 @@ from dotenv import dotenv_values
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
-from . import jev
+from . import jev, lab
 from .trial import Trial
 from .world import HZ, World
 
 app = FastAPI()
 app.state.live_used = False
+app.state.paid_busy = False
+
+
+def key_for_server():
+    return os.environ.get("TYPESAFE_API_KEY") or dotenv_values(
+        ".env", interpolate=False
+    ).get("TYPESAFE_API_KEY")
+
+
+@app.websocket("/lab")
+async def experiments(ws: WebSocket):
+    if ws.headers.get("origin") not in (
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+    ):
+        return await ws.close()
+    await ws.accept()
+    key = key_for_server()
+    task = None
+
+    async def index():
+        await ws.send_json({"history": list(lab.history())})
+
+    async def execute(config):
+        try:
+            async with httpx.AsyncClient(
+                verify=ssl.create_default_context(), trust_env=False
+            ) as client:
+                await lab.run(config, client, key, ws.send_json)
+            await ws.send_json({"done": True})
+            await index()
+        except OSError:
+            await ws.send_json({"error": "Could not save this run."})
+        finally:
+            if config.calls:
+                app.state.paid_busy = False
+
+    async def finish(cancel=False):
+        if cancel:
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    await ws.send_json(
+        {
+            "prompts": lab.PROMPTS,
+            "scenes": lab.SCENES,
+            "configured": bool(key),
+            "model": jev.MODEL,
+            "price": jev.price() / 1000,
+        }
+    )
+    await index()
+    try:
+        while True:
+            msg = await ws.receive_json()
+            try:
+                if msg.get("stop") and task:
+                    await finish(True)
+                    await ws.send_json({"done": True})
+                    await index()
+                elif "run" in msg:
+                    config = lab.Config.model_validate(msg["run"])
+                    if task and not task.done():
+                        raise ValueError
+                    if config.calls:
+                        if (
+                            not key
+                            or msg.get("confirm") != config.calls
+                            or app.state.paid_busy
+                        ):
+                            await ws.send_json(
+                                {
+                                    "error": "Check the key, request count and other active paid runs."
+                                }
+                            )
+                            continue
+                        app.state.paid_busy = True
+                    task = asyncio.create_task(execute(config))
+                elif "id" in msg:
+                    data = lab.load(msg["id"])
+                    if "replay" in msg:
+                        pos = (
+                            len(data["rows"]) - 1
+                            if msg.get("latest")
+                            else int(msg["replay"])
+                        )
+                        row = data["rows"][pos]
+                        frames = lab.replay(
+                            lab.Config.model_validate(data["meta"]["config"]), row
+                        )
+                        await ws.send_json(
+                            {"frames": frames, "seed": row["seed"], "index": pos}
+                        )
+                    else:
+                        await ws.send_json({"result": data})
+            except (ValueError, TypeError, KeyError, IndexError, OSError):
+                await ws.send_json(
+                    {"error": "Invalid configuration or unavailable saved run."}
+                )
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if task:
+            await finish(True)
 
 
 @app.websocket("/game")
@@ -28,9 +132,7 @@ async def game(ws: WebSocket):
     await ws.accept()
     directory = Path("data/logs")
     directory.mkdir(parents=True, exist_ok=True)
-    key = os.environ.get("TYPESAFE_API_KEY") or dotenv_values(
-        ".env", interpolate=False
-    ).get("TYPESAFE_API_KEY")
+    key = key_for_server()
     client = httpx.AsyncClient(verify=ssl.create_default_context(), trust_env=False)
     trial = None
     with (directory / f"{time.time_ns()}.jsonl").open("w", encoding="utf8") as file:
@@ -62,18 +164,43 @@ async def game(ws: WebSocket):
                     except TimeoutError:
                         break
                     k, v = msg.get("k"), msg.get("v")
-                    if k == "trial" and trial is None and v in ("demo", "confirm-paid"):
-                        live = v == "confirm-paid"
-                        if live and (not key or app.state.live_used):
+                    if (
+                        k == "trial"
+                        and trial is None
+                        and v in ("demo", "confirm-paid", "arena-demo", "arena-paid")
+                    ):
+                        live = v in ("confirm-paid", "arena-paid")
+                        arena = None
+                        if v.startswith("arena"):
+                            if world.challenge or msg.get("prompt") not in lab.PROMPTS:
+                                continue
+                            arena = {
+                                "prompt": msg["prompt"],
+                                "swap": bool(msg.get("swap")),
+                            }
+                        if live and (
+                            not key or app.state.live_used or app.state.paid_busy
+                        ):
                             continue
                         if live:
                             app.state.live_used = True
+                            app.state.paid_busy = True
                         world.scheduler.close(world)
-                        trial = Trial(world.seed, client, key if live else None, record)
+                        trial = Trial(
+                            world.seed,
+                            client,
+                            key if live else None,
+                            record,
+                            challenge=world.challenge,
+                            arena=arena,
+                        )
+                        trial_released = False
                         world = trial.world
                     elif k == "reset":
                         if trial:
                             trial.stop("Reset")
+                            if trial.live and not trial_released:
+                                app.state.paid_busy = False
                         trial = None
                         world.scheduler.close(world)
                         world = World(int(v[0]) % 1000000, bool(v[1]), record)
@@ -90,6 +217,9 @@ async def game(ws: WebSocket):
                 before = time.monotonic()
                 if trial:
                     trial.advance()
+                    if trial.live and trial.reason and not trial_released:
+                        app.state.paid_busy = False
+                        trial_released = True
                 else:
                     world.step()
                 tick_ms = (time.monotonic() - before) * 1000
@@ -100,6 +230,8 @@ async def game(ws: WebSocket):
         finally:
             if trial:
                 trial.stop("Disconnected")
+                if trial.live and not trial_released:
+                    app.state.paid_busy = False
             world.scheduler.close(world)
             await client.aclose()
 

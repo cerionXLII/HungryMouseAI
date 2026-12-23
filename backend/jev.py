@@ -54,7 +54,7 @@ def unit(v):
     return type(v) in (float, int) and 0 <= v <= 1
 
 
-def parse(body, actions):
+def parse(body, actions, model=MODEL):
     if not isinstance(body, dict):
         return {"error": "Malformed response"}
     usage = body.get("usage")
@@ -65,7 +65,7 @@ def parse(body, actions):
             if type(n) is int and 0 <= n <= 2**31:
                 result[key] = n
     invalid = {**result, "error": "Invalid Choice response"}
-    if body.get("model") != MODEL or not isinstance(body.get("answers"), dict):
+    if body.get("model") != model or not isinstance(body.get("answers"), dict):
         return invalid
     a = body["answers"].get("action")
     options = {f"a{i}": s for i, s in enumerate(actions)}
@@ -101,7 +101,7 @@ async def choose(client, key, body, actions):
         )
         if response.status_code != 200:
             return {"error": f"HTTP {response.status_code}"}
-        return parse(response.json(), actions)
+        return parse(response.json(), actions, body["model"])
     except httpx.TimeoutException:
         return {"error": "Timeout"}
     except httpx.HTTPError:

@@ -22,6 +22,17 @@ type Result = {
   rate: number;
 };
 export type Summary = {
+  arena?: { prompt: string; swap: boolean };
+  controls: {
+    policy: string;
+    first: string;
+    outcome: string;
+    ticks: number;
+    food: number;
+  }[];
+  first?: string;
+  ticks: number;
+  food: number;
   live: boolean;
   elapsed: number;
   reason?: string;
@@ -56,13 +67,22 @@ export function Trial({
     <article className="lab">
       <h3>
         <FlaskConical />
-        {!t ? "Decision lab" : t.live ? "Jev trial" : "Rules rehearsal"}
+        {!t
+          ? "Decision lab"
+          : t.arena
+            ? t.live
+              ? "Live arena"
+              : "Arena rehearsal"
+            : t.live
+              ? "Jev trial"
+              : "Rules rehearsal"}
       </h3>
       {!t ? (
         <>
           <p>
-            Restart this seed with one test mouse and 19 offline controls. Up to
-            60 calls in 60 seconds.
+            {g.challenge
+              ? "One choice per mouse. Compare with Rules and Random from the same start. Stop at cover, capture or 5 simulated seconds."
+              : "Restart this seed with one test mouse and 19 offline controls. Up to 60 calls in 60 seconds."}
           </p>
           <button
             className="primary"
@@ -78,8 +98,9 @@ export function Trial({
             <p>
               Send local mouse observations to TypeSafe. No retries. $
               {g.price.toFixed(3)} per million input tokens, output free. At 400
-              tokens each, 60 requests would cost{" "}
-              {usd((60 * 400 * g.price) / 1e6)}. Conservative ceiling $0.082576
+              tokens per request, {g.challenge ? "one request" : "60 requests"}{" "}
+              would cost {usd(((g.challenge ? 1 : 60) * 400 * g.price) / 1e6)}.
+              Conservative ceiling {g.challenge ? "$0.001377" : "$0.082576"}
               at list rate. Budget $0.10.
             </p>
             {g.used ? (
@@ -114,12 +135,49 @@ export function Trial({
       ) : (
         <>
           <p>
-            {t.live ? g.model : "Local rules · 150 ms delay · no API"}
+            {t.arena
+              ? t.live
+                ? "Two Jev versions · " + t.arena.prompt
+                : "Two delayed rules · no API"
+              : t.live
+                ? g.model
+                : "Local rules · 150 ms delay · no API"}
             <br />
-            {t.reason || "Running"} · {Math.floor(t.elapsed)} / 60 s ·{" "}
-            {t.requests} / 60 calls
+            {t.reason || "Running"} ·{" "}
+            {g.challenge
+              ? (t.ticks / 30).toFixed(2) + " / 5 s"
+              : Math.floor(t.elapsed) + " / 60 s"}{" "}
+            · {t.requests} / {g.challenge ? "1 call" : "60 calls"}
           </p>
-          <progress max={60} value={t.elapsed} />
+          <progress
+            max={g.challenge ? 150 : 60}
+            value={g.challenge ? t.ticks : t.elapsed}
+          />
+          {g.challenge && t.reason && (
+            <>
+              <h4>First move · outcome</h4>
+              {[
+                {
+                  policy: t.live ? "Jev" : "Rehearsal",
+                  first: t.first ?? "—",
+                  outcome: t.reason,
+                  ticks: t.ticks,
+                  food: t.food,
+                },
+                ...t.controls,
+              ].map((row) => (
+                <p key={row.policy}>
+                  <b>
+                    {row.policy} · {row.first}
+                  </b>
+                  <br />
+                  {row.outcome} · {(row.ticks / 30).toFixed(2)} s · {row.food}{" "}
+                  cheese
+                </p>
+              ))}
+              <small>Separate runs · immediate offline controls</small>
+            </>
+          )}
           <div className="sight">
             Applied / s{" "}
             <b>
@@ -186,7 +244,11 @@ export function Trial({
               </details>
             </details>
           )}
-          {t.reason && <button onClick={reset}>Return to meadow</button>}
+          {t.reason && (
+            <button onClick={reset}>
+              {g.challenge ? "Reset scenario" : "Return to meadow"}
+            </button>
+          )}
         </>
       )}
     </article>

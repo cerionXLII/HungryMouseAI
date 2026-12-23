@@ -47,7 +47,13 @@ export type Game = {
 export const camera = { x: 48, y: 48, zoom: 1, follow: false, scale: 1 };
 let meadow: HTMLCanvasElement | undefined,
   meadowSeed = -1;
-export function paint(canvas: HTMLCanvasElement, g: Game) {
+export function paint(
+  canvas: HTMLCanvasElement,
+  g: Pick<Game, "tick" | "items" | "seed" | "human" | "challenge"> & {
+    mouse: Item & { target?: Item | null };
+  },
+  cam = camera,
+) {
   let c = canvas.getContext("2d")!;
   const w = canvas.clientWidth,
     h = canvas.clientHeight,
@@ -59,8 +65,7 @@ export function paint(canvas: HTMLCanvasElement, g: Game) {
     canvas.width = w * dpr;
     canvas.height = h * dpr;
   }
-  const cam = camera,
-    p = g.mouse,
+  const p = g.mouse,
     t = g.tick / 30;
   if (cam.follow || g.human) {
     cam.x = p.x;
@@ -332,7 +337,9 @@ export function paint(canvas: HTMLCanvasElement, g: Game) {
               ? "#fbf2da"
               : q.policy === "Random"
                 ? "#958aa6"
-                : "#67ddea",
+                : q.policy === "jev-1.14.0" || q.policy === "Demo B"
+                  ? "#ff986e"
+                  : "#67ddea",
           ear = "#fb9992";
         c.beginPath();
         c.moveTo(-0.7, 0);

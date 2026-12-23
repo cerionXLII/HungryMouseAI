@@ -23,7 +23,10 @@ import "@fontsource/nunito/latin-900.css";
 import "./style.css";
 import { paint, camera as cam, Game } from "./field";
 import { Trial, usd } from "./Trial";
-const ws = new WebSocket("ws://" + location.host + "/game");
+import { Lab } from "./Lab";
+import { Arena } from "./Arena";
+const inLab = location.search.includes("lab");
+const ws = new WebSocket("ws://" + location.host + (inLab ? "/lab" : "/game"));
 function send(k: string, v?: unknown) {
   if (ws.readyState === 1) ws.send(JSON.stringify({ k, v }));
 }
@@ -181,6 +184,12 @@ function App() {
               {challenge ? "Cheese or cover?" : "Meadow"}
             </button>
           ))}
+          <button
+            disabled={!!g.trial && !g.trial.reason}
+            onClick={() => location.assign("/?lab")}
+          >
+            Experiments
+          </button>
         </div>
         <div className="offline">
           <i />
@@ -204,7 +213,7 @@ function App() {
             <button
               className="primary"
               onClick={() =>
-                g.trial?.reason ? reset(g.seed, false) : send("pause")
+                g.trial?.reason ? reset(g.seed, g.challenge) : send("pause")
               }
             >
               {g.paused ? <Play /> : <Pause />}
@@ -328,7 +337,7 @@ function App() {
             )}
           </div>
           <footer>
-            {g.trial && (
+            {g.trial && !g.trial.arena && (
               <b>
                 <i style={{ background: "#67ddea" }} />
                 Test
@@ -353,14 +362,24 @@ function App() {
         </section>
         {panel && (
           <aside>
+            {!g.challenge && (!g.trial || g.trial.arena) && (
+              <Arena
+                game={g}
+                start={(v, prompt, swap) => {
+                  followMouse(false);
+                  Object.assign(cam, { x: 50, y: 50, zoom: 1 });
+                  ws.send(JSON.stringify({ k: "trial", v, prompt, swap }));
+                }}
+              />
+            )}
             <Trial
               game={g}
               start={(mode) => {
                 followMouse(true);
-                cam.zoom = 1.35;
+                cam.zoom = g.challenge ? 2.8 : 1.35;
                 send("trial", mode);
               }}
-              reset={() => reset(g.seed, false)}
+              reset={() => reset(g.seed, g.challenge)}
             />
             <article>
               <h3>
@@ -478,7 +497,8 @@ function App() {
                 <summary>Decision details</summary>
                 <p>{o.actions.join(" · ")}</p>
                 <p>
-                  {g.trial && p.policy === "Jev"
+                  {g.trial &&
+                  (p.policy === "Jev" || p.policy.startsWith("jev-"))
                     ? "See the Jev trial panel for returned values."
                     : "Confidence and probabilities unavailable"}
                 </p>
@@ -508,4 +528,6 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  inLab ? <Lab ws={ws} icon={icon} /> : <App />,
+);

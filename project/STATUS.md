@@ -1,7 +1,7 @@
 # Project status
 
-2026-12-23 · [M02 Decision lab](completed/M02/HM-015-jev.md) live trial verified. See the [quick start](../README.md) and [backlog](BACKLOG.md).
+2026-12-23 · M03 competition underway. See the [quick start](../README.md) and [backlog](BACKLOG.md).
 
 The preview uses FastAPI, WebSockets, React and Canvas 2D. Offline is the default. A rehearsal and an optional Jev adapter share the asynchronous scheduler.
 
-[EXP-002](../experiments/reports/EXP-002.md) applied 60 Jev decisions. Next test an approaching cat in a controlled scenario. Check provider billing and organization limits before scaling.
+The [lab and arena](completed/M03/HM-045-lab.md) support matched scenarios and two Jev versions. See [prompt results](../experiments/reports/EXP-004.md) and [arena outcomes](../experiments/reports/EXP-005.md). Next compare rotated starts and add the timed human controller. Verify billing and organization limits before increasing load.

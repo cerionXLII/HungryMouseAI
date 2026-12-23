@@ -71,6 +71,9 @@ class World:
         self.seed, self.challenge, self.emit = seed, challenge, emit
         self.tick = self.serial = self.selected = 0
         self.paused = challenge
+        self.first_choice_only = False
+        self.external_actions = False
+        self.interval = HZ
         self.rng = Random(seed)
         self.human = False
         self.input = (0, 0, False)
@@ -98,7 +101,8 @@ class World:
                     p.update(
                         x={"mouse": 50, "cat": 56, "cheese": 52, "burrow": 46}[kind],
                         y=50,
-                        a=0,
+                        a=m.pi if kind == "cat" else 0,
+                        speed=3.5 if kind == "cat" else 0,
                     )
                 if kind == "mouse":
                     self.mice.append(self.mouse(p, "Rules" if i % 2 == 0 else "Random"))
@@ -279,7 +283,10 @@ class World:
                     speed = 0
                 p["last"] = ["Rest", "Walk", "", "Sprint"][speed]
             else:
-                if self.tick % HZ == i * HZ // len(self.mice):
+                if (
+                    not self.external_actions
+                    and (not self.first_choice_only or self.tick == 0)
+                ) and self.tick % self.interval == i * self.interval // len(self.mice):
                     self.choose(p)
                 speed = (
                     0
@@ -349,6 +356,9 @@ class World:
                     age=age,
                     cohort=p["cohort"],
                 )
+                if self.first_choice_only:
+                    self.paused = True
+                    continue
                 self.mice[i] = self.mouse(self.spawn("mouse"), p["policy"])
                 self.mice[i]["name"] = p["name"]
                 if self.selected == i and self.human:
