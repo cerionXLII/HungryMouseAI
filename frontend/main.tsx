@@ -22,6 +22,7 @@ import "@fontsource/nunito/latin-700.css";
 import "@fontsource/nunito/latin-900.css";
 import "./style.css";
 import { paint, camera as cam, Game } from "./field";
+import { Trial, usd } from "./Trial";
 const ws = new WebSocket("ws://" + location.host + "/game");
 function send(k: string, v?: unknown) {
   if (ws.readyState === 1) ws.send(JSON.stringify({ k, v }));
@@ -183,20 +184,41 @@ function App() {
         </div>
         <div className="offline">
           <i />
-          {closed ? "Disconnected · refresh" : "Offline mode"}{" "}
-          <span>$0.00</span>
+          {closed
+            ? "Disconnected · refresh"
+            : g.trial?.live
+              ? "Jev trial"
+              : "Offline mode"}{" "}
+          <span>
+            {g.trial?.live
+              ? g.trial.unknown
+                ? "Cost incomplete"
+                : usd(g.trial.spent)
+              : "$0.00"}
+          </span>
         </div>
       </header>
       <main className={panel ? "" : "wide"}>
         <section>
           <div className="tools">
-            <button className="primary" onClick={() => send("pause")}>
+            <button
+              className="primary"
+              onClick={() =>
+                g.trial?.reason ? reset(g.seed, false) : send("pause")
+              }
+            >
               {g.paused ? <Play /> : <Pause />}
-              {g.paused ? "Play" : "Pause"}
+              {g.trial
+                ? g.trial.reason
+                  ? "Exit"
+                  : "Stop"
+                : g.paused
+                  ? "Play"
+                  : "Pause"}
             </button>
             <button
               title="Step one tick"
-              disabled={!g.paused}
+              disabled={!g.paused || !!g.trial}
               onClick={() => send("step")}
             >
               <StepForward />
@@ -293,7 +315,7 @@ function App() {
                 </button>
               </div>
             )}
-            {g.paused && (
+            {g.paused && !g.trial && (
               <button className="banner" onClick={() => send("pause")}>
                 <Play />
                 Paused · {g.challenge ? "Play scenario" : "Resume"}
@@ -306,6 +328,12 @@ function App() {
             )}
           </div>
           <footer>
+            {g.trial && (
+              <b>
+                <i style={{ background: "#67ddea" }} />
+                Test
+              </b>
+            )}
             <b>
               <i className="white" />
               Rules
@@ -325,6 +353,15 @@ function App() {
         </section>
         {panel && (
           <aside>
+            <Trial
+              game={g}
+              start={(mode) => {
+                followMouse(true);
+                cam.zoom = 1.35;
+                send("trial", mode);
+              }}
+              reset={() => reset(g.seed, false)}
+            />
             <article>
               <h3>
                 <Activity />
@@ -372,7 +409,9 @@ function App() {
                   </small>
                 </div>
                 <div className="space" />
-                {me ? (
+                {g.trial ? (
+                  p.policy
+                ) : me ? (
                   "Human"
                 ) : (
                   <select
@@ -401,6 +440,7 @@ function App() {
               <div className="buttons">
                 <button
                   className="gold"
+                  disabled={!!g.trial}
                   onClick={() => {
                     send("human");
                     followMouse(!me);
@@ -437,7 +477,11 @@ function App() {
               <details>
                 <summary>Decision details</summary>
                 <p>{o.actions.join(" · ")}</p>
-                <p>Confidence and probabilities unavailable</p>
+                <p>
+                  {g.trial && p.policy === "Jev"
+                    ? "See the Jev trial panel for returned values."
+                    : "Confidence and probabilities unavailable"}
+                </p>
                 <p>
                   Memory ·{" "}
                   {o.memory

@@ -2,27 +2,9 @@
 
 All rows are **todo** unless marked active, blocked or verifying. Each row gives the acceptance check. Follow the [workflow](../CONTRIBUTING.md) and [roadmap](../docs/ROADMAP.md). IDs persist across changes in priority. M00 is [completed](completed/M00/HM-000-foundations.md).
 
-## M01 — Offline meadow
+[M01 offline meadow](completed/M01/HM-001-meadow.md) is verified locally.
 
-[Active plan and verified items](active/HM-001-meadow.md). Remaining checks include asynchronous replies, fresh-machine launch and hosted CI.
-
-| ID | Epic | Work and acceptance |
-|---|---|---|
-| HM-009 | [EPIC-004 · Interchangeable brains](epics/EPIC-004.md) | Stagger decisions, retain intentions and invalidate late replies. Test pending limits, expired targets, reset and death. |
-| HM-041 | [EPIC-017 · Open source and developer experience](epics/EPIC-017.md) | Confirm provisional stack and game rules, document Windows setup and one-command launch. Verify on a clean keyless checkout. |
-| HM-042 | [EPIC-017 · Open source and developer experience](epics/EPIC-017.md) | Add offline tests, frontend build and repository checks in CI. Verify generated data and secrets stay untracked. |
-
-## M02 — First live brain
-
-| ID | Epic | Work and acceptance |
-|---|---|---|
-| HM-015 | [EPIC-007 · AI provider integrations](epics/EPIC-007.md) | Verify current Choice schema, model IDs and pricing. Test an asynchronous backend adapter with malformed, delayed, stale, missing-usage, timeout and 429 responses. |
-| HM-016 | [EPIC-007 · AI provider integrations](epics/EPIC-007.md) | Run the separately authorized one-mouse trial alongside controls. Check caps, latencies, failures and billing before scaling. |
-| HM-019 | [EPIC-008 · Brain inspector](epics/EPIC-008.md) | Display the original input, alternatives, probabilities, latency and applied or discarded result. Verify against stored events. |
-| HM-021 | [EPIC-009 · Metrics and event collection](epics/EPIC-009.md) | Instrument requests, response timing, usage, errors, skipped work and system load. Check aggregation with known fixtures. |
-| HM-023 | [EPIC-010 · Costs and budgets](epics/EPIC-010.md) | Add versioned prices, usage provenance, preflight estimates and request-level reconciliation. Test zero, unknown, cached and retry costs. |
-| HM-024 | [EPIC-010 · Costs and budgets](epics/EPIC-010.md) | Enforce duration, request, spend, concurrency and rate caps. Test pause, cap, reset and disconnect with in-flight requests. |
-| HM-027 | [EPIC-011 · Live dashboard and leaderboard](epics/EPIC-011.md) | Show latency percentiles, effective throughput, stale responses, spend and remaining budget. Verify unknown-cost display. |
+[M02 first live brain](completed/M02/HM-015-jev.md) ran successfully. Review invoice and organization limits before increasing load.
 
 ## M03 — Competition
 

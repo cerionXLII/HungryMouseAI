@@ -1,13 +1,7 @@
 # Project status
 
-M01 · Playable offline preview · 2026-12-22
+2026-12-23 · [M02 Decision lab](completed/M02/HM-015-jev.md) live trial verified. See the [quick start](../README.md) and [backlog](BACKLOG.md).
 
-Launch via the [Windows quick start](../README.md). [Active plan](active/HM-001-meadow.md) and [open work](BACKLOG.md). The game uses Python, FastAPI, WebSockets and TypeScript with React and Canvas 2D. No inference provider or keys are connected.
+The preview uses FastAPI, WebSockets, React and Canvas 2D. Offline is the default. A rehearsal and an optional Jev adapter share the asynchronous scheduler.
 
-## Next checks
-
-- HM-009 · Add the asynchronous decision boundary and delayed response tests before live integrations.
-- HM-041 · Verify setup on a clean Windows checkout. Review play balance and the provisional renderer.
-- HM-042 · Verify the new Windows workflow on GitHub.
-
-See the [development log](logs/2026-12.md) for local evidence.
+[EXP-002](../experiments/reports/EXP-002.md) applied 60 Jev decisions. Next test an approaching cat in a controlled scenario. Check provider billing and organization limits before scaling.

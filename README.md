@@ -2,7 +2,7 @@
 
 Watch a mouse choose between cheese and cover while a cat closes in. Take over the mouse yourself, or compare how quickly different AI models react, how long they survive and what their decisions cost.
 
-**Milestone 1 · Playable offline preview.** Runs on loopback with two local policies. No Docker, keys or paid calls. Live providers are planned.
+**Milestone 2 · Decision lab preview.** Starts offline on loopback. No Docker or key is needed for play, testing or rehearsals. Jev requires separate paid confirmation.
 
 ## Windows quick start
 
@@ -20,7 +20,13 @@ Open [the meadow](http://127.0.0.1:8765/). Each tab starts a separate simulation
 - Try **Cheese or cover?**. Pick a controller or take over before pressing Play. The rule controller runs left for cover. Compare the same start with a different choice.
 - Expand **Survival by controller** for completed lifetimes and deaths. Mixed lives include mid-life controller changes. The inspector shows current legal choices. Local event logs under `data/logs/` retain observations at decision time. These files grow during play and can be removed after stopping.
 
-Run `uv run python -m pytest -q` for offline checks. Next up are asynchronous controller validation and fake-provider testing before any live trial.
+## Decision lab
+
+Select **Rehearse for free** to restart the seed with one cyan mouse running local rules with a 150 ms delay. The other 19 mice use immediate offline decisions. Expand the latest call to inspect the input, selected action and outcome. Press **Stop** to freeze results. Exit returns to a new offline meadow.
+
+For an optional live run, copy [.env.example](.env.example) to an ignored `.env` in the repository root and set `TYPESAFE_API_KEY` locally. Never share keys in chat or commit them. Restart the server and open **Live trial**. Review the [trial protocol and billing assumptions](docs/research/JEV.md) before confirming. See the [first live run](experiments/reports/EXP-002.md) for measurements and billing limitations.
+
+Run `uv run python -m pytest -q` for offline checks.
 
 | Start here | What you'll find |
 |---|---|

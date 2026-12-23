@@ -12,6 +12,12 @@ export type Item = {
   born: number;
 };
 export type Game = {
+  trial: import("./Trial").Summary | null;
+  configured: boolean;
+  used: boolean;
+  model: string;
+  price: number;
+  tick_ms: number;
   seed: number;
   tick: number;
   paused: boolean;
@@ -321,7 +327,12 @@ export function paint(canvas: HTMLCanvasElement, g: Game) {
         }
       } else {
         if (q.safe) c.globalAlpha = 0.6;
-        let fur = q.policy === "Rules" ? "#fbf2da" : "#958aa6",
+        let fur =
+            q.policy === "Rules"
+              ? "#fbf2da"
+              : q.policy === "Random"
+                ? "#958aa6"
+                : "#67ddea",
           ear = "#fb9992";
         c.beginPath();
         c.moveTo(-0.7, 0);

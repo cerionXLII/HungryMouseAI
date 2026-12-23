@@ -393,3 +393,17 @@ p {
     overflow: visible;
   }
 }
+.lab progress {
+  width: 100%;
+  accent-color: #29593f;
+}
+.lab pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 12px;
+}
+.lab .sight {
+  text-transform: none;
+}

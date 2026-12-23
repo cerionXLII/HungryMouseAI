@@ -3,6 +3,8 @@
 import math as m
 from random import Random
 
+from .decisions import Scheduler
+
 HZ = 30
 DIRECTIONS = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"]
 NAMES = [
@@ -63,7 +65,9 @@ def decide(obs, policy, rng):
 
 
 class World:
-    def __init__(self, seed=4217, challenge=False, emit=lambda e: None):
+    def __init__(
+        self, seed=4217, challenge=False, emit=lambda e: None, *, controllers=None
+    ):
         self.seed, self.challenge, self.emit = seed, challenge, emit
         self.tick = self.serial = self.selected = 0
         self.paused = challenge
@@ -77,6 +81,7 @@ class World:
         self.objects = []
         self.mice = []
         self.news = []
+        self.scheduler = Scheduler(controllers or {}, max_ticks=2 * HZ)
         self.log("start", seed=seed, challenge=challenge)
         for kind, n in [
             ("rock", 22),
@@ -147,7 +152,14 @@ class World:
     def log(self, event, p=None, **data):
         if p:
             data.update(mouse=p["id"], policy=p["policy"])
-            if event != "decision":
+            if event not in {
+                "decision",
+                "request",
+                "skipped",
+                "discard",
+                "failure",
+                "timeout",
+            }:
                 p["recent"] = (p["recent"] + [event])[-3:]
                 self.news = ([f"{p['name']} · {event}"] + self.news)[:4]
         self.emit(dict(version=1, tick=self.tick, event=event, **data))
@@ -210,7 +222,16 @@ class World:
             if q["kind"] in ("cheese", "burrow"):
                 p["memory"][q["id"]] = (self.tick, q)
         p["memory"] = dict(sorted(p["memory"].items(), key=lambda x: x[1][0])[-3:])
-        choice = decide(obs, p["policy"], self.rng)
+        if self.scheduler.submit(self, p, obs):
+            return
+        self.apply(p, obs, decide(obs, p["policy"], self.rng))
+
+    def apply(self, p, obs, choice, **timing):
+        if choice not in obs["actions"] or (
+            timing and choice not in self.observe(p)["actions"]
+        ):
+            self.log("discard", p, reason="unavailable action", **timing)
+            return
         p.update(last=choice, target=None)
         if choice.startswith("Explore"):
             p["a"] = DIRECTIONS.index(choice.split()[1]) * m.pi / 4
@@ -219,7 +240,9 @@ class World:
             p["a"] = angle(p, q) + (m.pi if choice.startswith("Flee") else 0)
             if not choice.startswith("Flee"):
                 p["target"] = {"x": q["x"], "y": q["y"], "id": q["id"]}
-        self.log("decision", p, observation=obs, selected=choice, applied=choice)
+        self.log(
+            "decision", p, observation=obs, selected=choice, applied=choice, **timing
+        )
 
     def move(self, p, speed):
         p["speed"] = speed
@@ -245,6 +268,7 @@ class World:
     def step(self, force=False):
         if self.paused and not force:
             return
+        self.scheduler.poll(self)
         for i, p in enumerate(self.mice):
             if self.human and i == self.selected:
                 x, y, run = self.input
@@ -314,6 +338,7 @@ class World:
                 else None
             )
             if cause:
+                self.scheduler.cancel(self, p, "life ended")
                 age = (self.tick - p["born"]) / HZ
                 stats = self.stats[p["cohort"]]
                 stats[cause] += 1
@@ -346,6 +371,7 @@ class World:
         if k == "human" or (
             k == "policy" and not self.human and v in ["Rules", "Random"]
         ):
+            self.scheduler.cancel(self, p, "controller changed")
             if k == "human":
                 self.human = not self.human
                 self.input = (0, 0, False)
