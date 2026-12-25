@@ -4,6 +4,8 @@
 
 ### Added
 
+- GPT-6 Luna in the Experiment Lab with shared Jev prompt variants, provider-specific usage, estimated costs and a shared run budget.
+
 - Seven matched scenarios with editable Jev instructions, local history, playback, comparison and exports.
 - Shared competition arena for Jev 1.16 and 1.14 with swappable starting slots, normalized standings and a free rehearsal.
 

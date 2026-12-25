@@ -14,7 +14,7 @@ All rows are **todo** unless marked active, blocked or verifying. Each row gives
 |---|---|---|
 | HM-011 | [EPIC-005 · Human player and spectator](epics/EPIC-005.md) | Offer timed human choices from the AI action set. Verify equal information and separate leaderboard labels. |
 | HM-014 | [EPIC-006 · Rendering and spectator experience](epics/EPIC-006.md) | Add sandbox population and terrain controls, time controls where supported and event highlights. Mark edited runs. |
-| HM-017 | [EPIC-007 · AI provider integrations](epics/EPIC-007.md) | Add a second adapter and staged concurrency tests. Document sustainable rate, costs and provider limits before 20 live mice. |
+| HM-017 | [EPIC-007 · AI provider integrations](epics/EPIC-007.md) | [Stage concurrency tests](active/HM-017.md) after the serial Jev and Luna comparison. Document sustainable rate, costs and provider limits before 20 live mice. |
 | HM-025 | [EPIC-010 · Costs and budgets](epics/EPIC-010.md) | Expose per-model limits, optional daily limits, projections and stop policies. Verify explicit fallback labels. |
 | HM-028 | [EPIC-011 · Live dashboard and leaderboard](epics/EPIC-011.md) | Compare teams, modes and controllers live. Verify sorting, denominators and separate human categories. |
 | HM-030 | [EPIC-012 · Experiments and scenarios](epics/EPIC-012.md) | Extend the fixed four-team arena to custom teams and automated start rotations. Record interventions. |

@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, model_validator
 
-from . import jev
+from . import jev, luna
 from .world import HZ, World, decide
 
 ROOT = Path("data/experiments")
@@ -20,6 +20,23 @@ PROMPTS = {
     "Survival": "Prioritize avoiding immediate capture above satisfying hunger. Seek safety first.",
     "Risk": "Compare how soon the cat could catch you with time to starvation. Hunger grows 0.85 per second. A failed escape kills immediately. Weigh the risk of each route.",
 }
+PROVIDERS = {
+    **dict.fromkeys(PROMPTS, jev),
+    **dict.fromkeys(("Luna · " + p for p in PROMPTS), luna),
+}
+
+
+def catalog():
+    return {
+        name: {
+            "model": provider.MODEL,
+            "prompt": name.split(" · ")[-1],
+            "reserve": provider.RESERVE / 1e9,
+        }
+        for name, provider in PROVIDERS.items()
+    }
+
+
 OFFLINE = ("Rules", "Random")
 SCENES = (
     "Cheese or cover?",
@@ -38,7 +55,7 @@ class Config(BaseModel):
     seed: int = Field(default=4217, ge=0, le=999999)
     repeats: int = Field(default=5, ge=1, le=100)
     mode: str = "Synchronized"
-    policies: list[str] = Field(min_length=1, max_length=6)
+    policies: list[str] = Field(min_length=1, max_length=10)
     prompts: dict[str, str] = Field(default_factory=lambda: PROMPTS.copy())
     budget: float = Field(default=0.01, ge=0, le=0.1)
 
@@ -52,15 +69,26 @@ class Config(BaseModel):
             raise ValueError("Invalid prompts")
         if len(set(self.policies)) != len(self.policies) or set(self.policies) - set(
             OFFLINE
-        ) - set(PROMPTS):
+        ) - set(PROVIDERS):
             raise ValueError("Unknown or duplicate controller")
-        if self.calls > 100 or (self.calls and self.budget * 1e9 < jev.RESERVE):
-            raise ValueError("Max 100 calls. Minimum paid budget $0.001377.")
+        if self.calls > 100 or any(
+            round(self.budget * 1e9) < PROVIDERS[p].RESERVE
+            for p in self.policies
+            if p in PROVIDERS
+        ):
+            raise ValueError("Check call count and minimum reservation.")
         return self
 
     @property
     def calls(self):
-        return self.repeats * sum(name in PROMPTS for name in self.policies)
+        return self.repeats * sum(name in PROVIDERS for name in self.policies)
+
+    def ready(self, key, openai_key):
+        return all(
+            bool(openai_key if PROVIDERS[p] is luna else key)
+            for p in self.policies
+            if p in PROVIDERS
+        )
 
 
 def scene_world(scene, seed):
@@ -131,16 +159,17 @@ def replay(config, row):
     )["frames"]
 
 
-async def run(config, client, key, publish, *, pace=1.0, root=ROOT):
-    if config.calls and not key:
+async def run(config, client, key, publish, *, openai_key=None, pace=1.0, root=ROOT):
+    if not config.ready(key, openai_key):
         raise ValueError("Missing provider key")
     uid = uuid4().hex
     meta = {
         "id": uid,
         "created": datetime.now(UTC).isoformat(),
         "config": config.model_dump(),
-        "schema": 1,
-        "model": jev.MODEL,
+        "schema": 2,
+        "controllers": {p: v for p, v in catalog().items() if p in config.policies},
+        "luna_rates": luna.RATES,
         "price": jev.price(),
         "base": jev.payload({"actions": ["Rest"]})["questions"]["action"][
             "instructions"
@@ -172,37 +201,44 @@ async def run(config, client, key, publish, *, pace=1.0, root=ROOT):
                         "cost": 0,
                         "delay": 0,
                     }
-                    if name in PROMPTS:
-                        if committed + jev.RESERVE > round(config.budget * 1e9):
+                    if name in PROVIDERS:
+                        provider = PROVIDERS[name]
+                        row["model"] = provider.MODEL
+                        prompt = meta["controllers"][name]["prompt"]
+                        if committed + provider.RESERVE > round(config.budget * 1e9):
                             status = "Budget limit"
                             return
                         await asyncio.sleep(max(0, due - time.monotonic()))
                         body = jev.payload(obs)
-                        if config.prompts[name]:
+                        if config.prompts[prompt]:
                             body["questions"]["action"]["instructions"] += (
-                                " " + config.prompts[name]
+                                " " + config.prompts[prompt]
                             )
                         save({"pending": name, "seed": seed})
                         before = time.monotonic()
                         due = before + pace
                         try:
                             async with asyncio.timeout(2):
-                                reply = await jev.choose(
-                                    client, key, body, obs["actions"]
+                                reply = await provider.choose(
+                                    client,
+                                    openai_key if provider is luna else key,
+                                    body,
+                                    obs["actions"],
                                 )
                         except TimeoutError:
                             reply = {"error": "Timeout"}
                         row.update(reply, ms=(time.monotonic() - before) * 1000)
-                        row["cost"] = (
-                            row["input_tokens"] * meta["price"] / 1e9
-                            if "input_tokens" in row
-                            else None
+                        amount = (
+                            luna.cost(row)
+                            if provider is luna
+                            else (
+                                row["input_tokens"] * meta["price"]
+                                if "input_tokens" in row
+                                else None
+                            )
                         )
-                        committed += (
-                            round(row["cost"] * 1e9)
-                            if row["cost"] is not None
-                            else jev.RESERVE
-                        )
+                        row["cost"] = amount / 1e9 if amount is not None else None
+                        committed += amount if amount is not None else provider.RESERVE
                         if config.mode == "Real time":
                             row["delay"] = math.ceil(row["ms"] * HZ / 1000)
                     else:

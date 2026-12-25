@@ -10,7 +10,7 @@ from dotenv import dotenv_values
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 
-from . import jev, lab
+from . import jev, lab, luna
 from .trial import Trial
 from .world import HZ, World
 
@@ -19,10 +19,8 @@ app.state.live_used = False
 app.state.paid_busy = False
 
 
-def key_for_server():
-    return os.environ.get("TYPESAFE_API_KEY") or dotenv_values(
-        ".env", interpolate=False
-    ).get("TYPESAFE_API_KEY")
+def key_for_server(name="TYPESAFE_API_KEY"):
+    return os.environ.get(name) or dotenv_values(".env", interpolate=False).get(name)
 
 
 @app.websocket("/lab")
@@ -34,6 +32,7 @@ async def experiments(ws: WebSocket):
         return await ws.close()
     await ws.accept()
     key = key_for_server()
+    openai_key = key_for_server("OPENAI_API_KEY")
     task = None
 
     async def index():
@@ -44,7 +43,7 @@ async def experiments(ws: WebSocket):
             async with httpx.AsyncClient(
                 verify=ssl.create_default_context(), trust_env=False
             ) as client:
-                await lab.run(config, client, key, ws.send_json)
+                await lab.run(config, client, key, ws.send_json, openai_key=openai_key)
             await ws.send_json({"done": True})
             await index()
         except OSError:
@@ -63,8 +62,11 @@ async def experiments(ws: WebSocket):
             "prompts": lab.PROMPTS,
             "scenes": lab.SCENES,
             "configured": bool(key),
+            "openai": bool(openai_key),
+            "controllers": lab.catalog(),
             "model": jev.MODEL,
             "price": jev.price() / 1000,
+            "lunaRates": luna.RATES,
         }
     )
     await index()
@@ -82,7 +84,7 @@ async def experiments(ws: WebSocket):
                         raise ValueError
                     if config.calls:
                         if (
-                            not key
+                            not config.ready(key, openai_key)
                             or msg.get("confirm") != config.calls
                             or app.state.paid_busy
                         ):

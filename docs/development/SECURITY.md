@@ -1,7 +1,7 @@
 # Security and spending
 
 - Offline launch, setup, examples, CI and tests require no credentials and make no paid calls. Use deterministic fakes. Keep local services on loopback by default.
-- Load TYPESAFE_API_KEY into the backend environment only from private local configuration or .env. Keep keys out of tracked files, client bundles, Vite public variables, URLs, request observations and command history. A tracked .env.example may contain empty placeholders only.
+- Load TYPESAFE_API_KEY and OPENAI_API_KEY into the backend environment only from private local configuration or .env. Keep keys out of tracked files, client bundles, Vite public variables, URLs, request observations and command history. A tracked .env.example may contain empty placeholders only.
 - Keep raw runs, databases, logs, screenshots containing private information and exports under ignored data/. Allowlist recorded fields. Strip authentication headers and credentials from errors, debug traces, fixtures, replays and reports.
 - Check ignore behavior and staged contents before publishing. Ignore rules cannot protect previously tracked files. If exposure occurs, revoke or rotate the key promptly and coordinate cleanup privately.
 

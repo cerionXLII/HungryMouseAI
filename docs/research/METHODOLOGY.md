@@ -2,7 +2,13 @@
 
 ## Questions
 
-Can Jev beat rules or random? Can lower latency outweigh weaker choices? How do survival and cost change with decision frequency and concurrent population? Does a controller adapt to hunger, exhaustion and surprise? Do instructions produce distinct behaviors? Which configurations offer useful survival gains at low cost?
+How often can a model deliver a valid, useful decision before its opportunity expires? Which decision intervals, action sets and levels of concurrency can it sustain at what cost? The meadow supplies repeatable changes in urgency, available actions and conflicting goals. Survival and food help explain the consequences of a choice. They are secondary measures.
+
+## Real-time decision profile
+
+Predeclare deadlines for the intended application. For an exploratory sweep use 100, 250, 500 and 1,000 ms on the same recorded calls. Measure from observation to a validated action and separately to application in a moving world. Report on-time valid replies per attempt and on-time applied actions per scheduled opportunity. Count timeouts and invalid replies as misses. Include skips and stale actions in the application denominator. A synchronized trial can only estimate the reply metric.
+
+Report p50 and p95 latency, first-call and warmed behavior, failures, cost per on-time applied action and response to changed evidence. Pair cases where one cue changes the appropriate action and include unchanged repeats to measure consistency. A fast constant response can meet every deadline while ignoring the cue. Check each proposed application on representative tasks before recommending deployment.
 
 ## Comparisons
 

@@ -2,7 +2,7 @@
 
 Watch a mouse choose between cheese and cover while a cat closes in. Take over the mouse yourself, or compare how quickly different AI models react, how long they survive and what their decisions cost.
 
-**Milestone 3 · Experiments and arena.** Starts offline on loopback. No Docker or key is needed for play, testing or rehearsals. Jev requires separate paid confirmation.
+**Milestone 3 · Experiments and arena.** Starts offline on loopback. No Docker or key is needed for play, testing or rehearsals. Paid providers require separate confirmation.
 
 ## Windows quick start
 
@@ -22,11 +22,11 @@ Open [the meadow](http://127.0.0.1:8765/). Each tab starts a separate simulation
 
 ## Experiments and arena
 
-Open [Experiments](http://127.0.0.1:8765/?lab) to run matched single-choice trials. Start with the two free controllers, then optionally select Jev prompt variants. Synchronized timing applies a choice at tick zero. Real time converts measured delay to physics ticks before applying it. Each encounter ends after five simulated seconds, death or reaching cover in a predator scene.
+Open [Experiments](http://127.0.0.1:8765/?lab) to run matched single-choice trials. Start with the two free controllers, then optionally select Jev and GPT-6 Luna variants. Set `TYPESAFE_API_KEY` for Jev or `OPENAI_API_KEY` for Luna in the ignored root `.env` and reload the lab. Matching variants share the same instructions and observation. See the [first comparison](experiments/reports/EXP-006.md). Synchronized timing applies a choice at tick zero. Real time converts measured delay to physics ticks before applying it. Each encounter ends after five simulated seconds, death or reaching cover in a predator scene.
 
 Expand a controller row for its action distribution. Select a decision to replay it without inference. Run history supports comparisons, setup reuse and CSV or JSON downloads. Raw records and custom prompts stay under ignored `data/experiments/`. Edited prompts go to TypeSafe on paid runs. Keep them free of secrets. Replay uses the installed physics version.
 
-Lab budgets apply per run. Up to 100 paid calls, one at a time at 1 Hz with no retries. The estimate assumes 750 input tokens. A conservative reservation uses the full single-question context. Stop or disconnect cancels further scheduling. An outstanding request can still be billed.
+Lab budgets apply per run. Up to 100 paid calls, one at a time at 1 Hz with no retries. Estimates assume 750 input tokens and 16 output tokens for Luna. Each request reserves the full Jev single-question context or 8,192 Luna input tokens at the cache write rate plus 64 output tokens. Luna rejects requests over 6,000 bytes. Missing usage keeps the reservation and leaves cost unknown. Stop or disconnect cancels further scheduling. An outstanding request can still be billed.
 
 In the meadow, expand **Competition arena** for two test slots alongside Rules and Random. Free rehearsals use delayed rules. Paid matches use Jev 1.16 and 1.14 with the same stock prompt. Swap slots when repeating. All mice decide every two seconds. The match shares the Decision lab's one-live-run-per-server guard. Separate experiment budgets are independent.
 

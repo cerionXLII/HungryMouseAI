@@ -23,11 +23,14 @@ type Config = {
 type Meta = {
   id: string;
   created: string;
-  model: string;
+  controllers?: Setup["controllers"];
   config: Config;
   base: string;
 };
 type Row = {
+  model?: string;
+  cached_tokens?: number;
+  cache_write_tokens?: number;
   recalled?: boolean;
   seed: number;
   policy: string;
@@ -47,7 +50,13 @@ type Row = {
 type Result = { meta: Meta; rows: Row[]; status: string; attempts?: number };
 type Setup = {
   configured: boolean;
+  openai: boolean;
+  controllers: Record<
+    string,
+    { model: string; prompt: string; reserve: number }
+  >;
   price: number;
+  lunaRates: { input: number; output: number };
   model: string;
   prompts: Config["prompts"];
   scenes: string[];
@@ -68,6 +77,9 @@ function exportRun(data: Result, csv = false) {
     "recalled",
     "seed",
     "policy",
+    "model",
+    "cached_tokens",
+    "cache_write_tokens",
     "selected",
     "applied",
     "outcome",
@@ -195,7 +207,12 @@ function Board({ data }: { data: Result }) {
             <tr key={r.name}>
               <td>
                 <details>
-                  <summary>{r.name}</summary>
+                  <summary>
+                    {controls.includes(r.name) || r.name.startsWith("Luna · ")
+                      ? r.name
+                      : "Jev · " + r.name}
+                  </summary>
+                  {data.meta.controllers?.[r.name]?.model}
                   <p>
                     {Object.entries(r.choices)
                       .map(([k, v]) => k + " × " + v)
@@ -315,14 +332,28 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
     total = cfg.policies.length * cfg.repeats;
   const edit = (fields: Partial<Config>) => config({ ...cfg, ...fields });
   const current = data?.rows[index];
-  const missing = paid > 0 && !setup.configured;
+  const selected = cfg.policies.flatMap((p) =>
+    setup.controllers[p] ? [setup.controllers[p]] : [],
+  );
+  const jevCalls =
+    selected.filter((p) => p.model === setup.model).length * cfg.repeats;
+  const lunaCalls = paid - jevCalls;
+  const minimum = Math.max(0, ...selected.map((p) => p.reserve));
+  const missing =
+    (jevCalls > 0 && !setup.configured) || (lunaCalls > 0 && !setup.openai);
+  const breakdown = [
+    jevCalls && "TypeSafe (Jev) × " + jevCalls,
+    lunaCalls && "OpenAI (GPT-6 Luna) × " + lunaCalls,
+  ]
+    .filter(Boolean)
+    .join(", ");
   function start() {
     if (
       paid &&
       !window.confirm(
-        "Send edited prompts and mouse observations to TypeSafe for up to " +
-          paid +
-          " paid calls? Budget $" +
+        "Send selected prompts and mouse observations for up to " +
+          breakdown +
+          " calls? Shared budget $" +
           cfg.budget +
           ". In-flight calls may still be billed after stopping.",
       )
@@ -348,7 +379,7 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
         </div>
         <div className="offline">
           <i />
-          {busy && paid ? "Jev running" : "Local lab"}
+          {busy && paid ? "Experiment running" : "Local lab"}
         </div>
       </header>
       <div className="workspace">
@@ -418,7 +449,7 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                 " Recall counts choices to explore east toward remembered food."}
             </p>
             <h4>Controllers</h4>
-            {[...controls, ...Object.keys(setup.prompts)].map((name) => (
+            {[...controls, ...Object.keys(setup.controllers)].map((name) => (
               <label className="check" key={name}>
                 <input
                   type="checkbox"
@@ -431,11 +462,13 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                     })
                   }
                 />
-                {controls.includes(name) ? name : "Jev · " + name}
+                {setup.controllers[name]?.model === setup.model
+                  ? "Jev · " + name
+                  : name}
               </label>
             ))}
             <details>
-              <summary>Edit Jev instructions</summary>
+              <summary>Edit shared instructions</summary>
               <p>
                 Added to the shared survival prompt. Stored locally. Never
                 include secrets.
@@ -461,9 +494,9 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                 <input
                   type="number"
                   value={cfg.budget}
-                  min={0.001377}
+                  min={minimum}
                   max={0.1}
-                  step={0.001}
+                  step="any"
                   onChange={(e) => edit({ budget: +e.target.value })}
                 />
               </label>
@@ -481,16 +514,32 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
             </label>
             <p>
               {total} trials · {paid} paid calls ·{" "}
-              {usd((paid * 750 * setup.price) / 1e6)} estimate
+              {usd(
+                (jevCalls * 750 * setup.price +
+                  lunaCalls *
+                    ((750 * setup.lunaRates.input +
+                      16 * setup.lunaRates.output) /
+                      1000)) /
+                  1e6,
+              )}{" "}
+              estimate
               {paid > 0 && (
                 <>
                   <br />
-                  {setup.model} · assumes 750 input tokens each. Stops before
-                  exceeding the reservation limit.
+                  {breakdown}
+                  <br />
+                  Assumes 750 input tokens per call and 16 output tokens for
+                  Luna. Minimum budget ${minimum.toFixed(6)}. Runs may stop
+                  early to reserve the next call.
                 </>
               )}
             </p>
-            {missing && <p>Set TYPESAFE_API_KEY in .env to enable Jev.</p>}
+            {lunaCalls > 0 && !setup.openai && (
+              <p>Set OPENAI_API_KEY in .env to enable Luna.</p>
+            )}
+            {jevCalls > 0 && !setup.configured && (
+              <p>Set TYPESAFE_API_KEY in .env to enable Jev.</p>
+            )}
             {paid > 100 && <p>Reduce repetitions to stay within 100 calls.</p>}
           </fieldset>
           {error && <p role="alert">{error}</p>}
@@ -507,8 +556,8 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                 paid > 100 ||
                 missing ||
                 cfg.repeats > 100 ||
-                cfg.budget > 0.1 ||
-                (paid > 0 && cfg.budget < 0.001377)
+                (paid > 0 && cfg.budget < minimum) ||
+                cfg.budget > 0.1
               }
               onClick={start}
             >
@@ -628,8 +677,11 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                 >
                   {data.rows.map((r, i) => (
                     <option key={i} value={i}>
-                      {r.seed} · {r.policy} · {r.selected || r.error} ·{" "}
-                      {r.outcome}
+                      {r.seed} ·{" "}
+                      {r.model && !r.policy.startsWith("Luna · ")
+                        ? "Jev · "
+                        : ""}
+                      {r.policy} · {r.selected || r.error} · {r.outcome}
                     </option>
                   ))}
                 </select>
@@ -670,7 +722,12 @@ export function Lab({ ws, icon }: { ws: WebSocket; icon: ReactNode }) {
                       {current.ms != null && (
                         <p>
                           {data.meta.base}{" "}
-                          {data.meta.config.prompts[current.policy]}
+                          {
+                            data.meta.config.prompts[
+                              data.meta.controllers?.[current.policy]?.prompt ??
+                                current.policy
+                            ]
+                          }
                         </p>
                       )}
                       <pre>{JSON.stringify(current, null, 2)}</pre>
